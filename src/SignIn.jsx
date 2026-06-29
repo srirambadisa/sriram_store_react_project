@@ -1,45 +1,48 @@
-import React from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
-import { logInUser } from './store';
-import './SignIn.css'; // 👈 Import CSS file
+import { clearLoginError, logInUser } from './store';
 
 function SignIn() {
-  let { register, handleSubmit } = useForm();
-  let dispatch = useDispatch();
-  let navigate = useNavigate();
+  const { register, handleSubmit, formState: { errors } } = useForm();
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const isAuthenticated = useSelector((state) => state.users.isAuthenticated);
+  const loginError = useSelector((state) => state.users.loginError);
 
-  let myFunc = (data) => {
-    dispatch(logInUser(data));
-    navigate("/Home");
-  }
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/home');
+    }
+  }, [isAuthenticated, navigate]);
+
+  useEffect(() => () => dispatch(clearLoginError()), [dispatch]);
 
   return (
-    <div className="signin-container">
-      <h2 className="signin-title">User Sign In</h2>
-      <form className="signin-form" onSubmit={handleSubmit(myFunc)}>
-        <input
-          className="signin-input"
-          type="text"
-          placeholder="Username"
-          {...register("username")}
-        />
-        <input
-          className="signin-input"
-          type="password"
-          placeholder="Password"
-          {...register("password")}
-        />
-        <button className="signin-button" type="submit">Sign In</button>
-      </form>
-      <p className="signin-footer">
-        New user?{" "}
-        <Link className="signup-link" to="/SignUp">
-          Sign Up
-        </Link>
-      </p>
-    </div>
+    <main className="auth-page">
+      <section className="auth-card">
+        <p className="eyebrow">Welcome back</p>
+        <h1>Sign in to RamStore</h1>
+        <form onSubmit={handleSubmit((data) => dispatch(logInUser(data)))} className="form-stack">
+          <label className="form-field">
+            Username
+            <input {...register('username', { required: 'Username is required' })} autoComplete="username" />
+            {errors.username && <span className="error-text">{errors.username.message}</span>}
+          </label>
+          <label className="form-field">
+            Password
+            <input type="password" {...register('password', { required: 'Password is required' })} autoComplete="current-password" />
+            {errors.password && <span className="error-text">{errors.password.message}</span>}
+          </label>
+          {loginError && <p className="error-text">{loginError}</p>}
+          <button className="btn btn--primary btn--full" type="submit">Sign in</button>
+        </form>
+        <p className="auth-card__footer">
+          New customer? <Link to="/signup">Create an account</Link>
+        </p>
+      </section>
+    </main>
   );
 }
 
