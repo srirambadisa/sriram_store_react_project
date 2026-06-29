@@ -1,288 +1,210 @@
-// Import necessary modules and hooks from React, Redux, Router, and external libraries
-import React, { useRef, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { ClearCart, DecCart, IncCart, OrderDetails, RemoveFromCart } from './store';
-import { useNavigate } from 'react-router-dom';
-import QRCode from 'react-qr-code'; // For generating UPI QR code
-import emailjs from '@emailjs/browser'; // For sending order confirmation email
-import './Cart.css'; // Styling for the cart page
+import { Link, useNavigate } from 'react-router-dom';
+import { CreditCard, Minus, Plus, QrCode, ShoppingCart, Trash2 } from 'lucide-react';
+import QRCode from 'react-qr-code';
 import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import confetti from 'canvas-confetti';
+import { ClearCart, DecCart, IncCart, OrderDetails, RemoveFromCart } from './store';
+import { formatCurrency, isValidEmail } from './utils/format';
+
+const coupons = {
+  RAM10: 10,
+  RAM20: 20,
+  RAM30: 30,
+};
 
 function Cart() {
-    const dispatch = useDispatch(); // To dispatch Redux actions
-    const navigate = useNavigate(); // To programmatically navigate to another route
-    const cartObjects = useSelector(globalState => globalState.cart); // Fetch current cart from Redux store
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const cartItems = useSelector((state) => state.cart);
+  const [couponInput, setCouponInput] = useState('');
+  const [coupon, setCoupon] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('upi');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
 
-    // Local state declarations
-    const [discount, setDiscount] = useState(0); // General discount (10%, 20%, 30%)
-    const [couponCode, setCouponCode] = useState(''); // Applied coupon code
-    const [couponDiscountPercentage, setCouponDiscountPercentage] = useState(0); // Coupon specific discount
-    const [paymentMethod, setPaymentMethod] = useState('upi'); // Payment method ('upi' or 'card')
-    const [customerEmail, setCustomerEmail] = useState(''); // User's email address
-    const couponCodeRef = useRef(); // Ref to access coupon input field
-    const [countdown, setCountdown] = useState(10); // Countdown before redirecting on empty cart
-    const [shouldRedirect, setShouldRedirect] = useState(false);
+  const totals = useMemo(() => {
+    const subtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
+    const couponDiscount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
+    const taxableAmount = Math.max(0, subtotal - couponDiscount);
+    const tax = Math.round(taxableAmount * 0.05);
+    const shipping = subtotal >= 499 || subtotal === 0 ? 0 : 29;
+    const total = taxableAmount + tax + shipping;
+    return { subtotal, couponDiscount, taxableAmount, tax, shipping, total };
+  }, [cartItems, coupon]);
 
+  const emailIsValid = isValidEmail(customerEmail);
 
-    // Redirect to Orders page after 5 seconds if cart is empty
-    useEffect(() => {
-        let confettiInterval;
-        let countdownTimer;
+  const applyCoupon = () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      toast.info('Enter a coupon code first');
+      return;
+    }
+    if (!coupons[code]) {
+      setCoupon(null);
+      toast.error('Invalid coupon code');
+      return;
+    }
+    setCoupon({ code, percent: coupons[code] });
+    setCouponInput('');
+    toast.success(`${code} applied`);
+  };
 
-        if (shouldRedirect && countdown > 0) {
-            // 🎉 Start confetti every second
-            confettiInterval = setInterval(() => {
-                const canvas = document.getElementById('confetti-canvas');
-                if (canvas) {
-                    const confettiInstance = confetti.create(canvas, { resize: true, useWorker: true });
-                    confettiInstance({
-                        particleCount: 100,
-                        spread: 70,
-                        origin: { y: 0.6 },
-                        angle: 90,
-                    });
-                }
-            }, 1000);
+  const placeOrder = () => {
+    setEmailTouched(true);
+    if (!emailIsValid) {
+      toast.error('Enter a valid email for your receipt');
+      return;
+    }
 
-            // ⏱ Start countdown
-            countdownTimer = setInterval(() => {
-                setCountdown(prev => {
-                    if (prev <= 1) {
-                        clearInterval(confettiInterval);
-                        clearInterval(countdownTimer);
-                        return 0;
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-        }
-
-        return () => {
-            clearInterval(confettiInterval);
-            clearInterval(countdownTimer);
-        };
-    }, [shouldRedirect]);
-
-    // Function to calculate all bill-related amounts
-    const calculatingAmount = () => {
-        const totalPrice = cartObjects.reduce((total, item) => total + item.price * item.quantity, 0);
-        const calDiscount = (totalPrice * discount) / 100;
-        const priceAfterDiscount = totalPrice - calDiscount;
-        const couponDiscount = (couponDiscountPercentage / 100) * priceAfterDiscount;
-        const afterDiscount = priceAfterDiscount - couponDiscount;
-        const shipping = 18; // Flat shipping charge
-        const taxPrice = (afterDiscount * 17) / 100; // 17% tax
-        const finalPrice = afterDiscount + taxPrice + shipping;
-
-        return { totalPrice, priceAfterDiscount, taxPrice, afterDiscount, finalPrice, shipping };
+    const order = {
+      orderId: `ORD-${Date.now()}`,
+      date: new Date().toLocaleString('en-IN'),
+      items: cartItems,
+      paymentMethod,
+      email: customerEmail.trim(),
+      totals,
     };
 
-    // Destructure values returned by calculatingAmount
-    const { totalPrice, priceAfterDiscount, afterDiscount, taxPrice, finalPrice, shipping } = calculatingAmount();
+    dispatch(OrderDetails(order));
+    dispatch(ClearCart());
+    toast.success('Order placed successfully');
+    navigate('/orders');
+  };
 
-    // Handle coupon code logic
-    const handleCouponApply = () => {
-        const usrCoupon = couponCodeRef.current.value.trim().toUpperCase();
-        setCouponCode(usrCoupon);
-
-
-        toast.success('Coupon applied successfully!');
-
-        // Set discount based on coupon
-        switch (usrCoupon) {
-            case 'RAM10':
-                setCouponDiscountPercentage(10);
-                break;
-            case 'RAM20':
-                setCouponDiscountPercentage(20);
-                break;
-            case 'RAM30':
-                setCouponDiscountPercentage(30);
-                break;
-            default:
-                alert('❌ Invalid Coupon Code');
-                setCouponDiscountPercentage(0);
-        }
-
-        couponCodeRef.current.value = ''; // Clear input
-    };
-
-    // Handle complete purchase
-    const handleCompletePurchase = () => {
-        const purchaseDate = new Date().toLocaleString();
-        const purchaseDetails = {
-            orderId: 'ORD-' + new Date().getTime(), // Unique order ID
-            date: purchaseDate,
-            items: [...cartObjects],
-            finalPrice: finalPrice
-        };
-
-        // Email template parameters for sending order details
-        const templateParams = {
-            order_id: purchaseDetails.orderId,
-            orders: cartObjects.map(item => ({
-                name: item.name,
-                price: (item.price * item.quantity).toFixed(2),
-                units: item.quantity,
-                imageUrl: item.image
-            })),
-            cost: {
-                shipping: shipping.toFixed(2),
-                tax: taxPrice.toFixed(2),
-                total: finalPrice.toFixed(2)
-            },
-            email: customerEmail
-        };
-
-        // Send email using EmailJS
-        emailjs.send(
-            'service_oblre07', // Service ID
-            'template_48dbrrn', // Template ID
-            templateParams,
-            '0p32lNBIjJvR3sOsj' // Public key
-        ).then(response => {
-            console.log('✅ Email successfully sent!', response.status, response.text);
-        }).catch(error => {
-            console.error('❌ Failed to send email:', error);
-        });
-
-        // Clear cart and save order details
-        dispatch(ClearCart());
-        dispatch(OrderDetails(purchaseDetails));
-        setShouldRedirect(true); // 🔁 Start redirect countdown
-
-        // Redirect after 5 seconds
-        setTimeout(() => {
-            navigate("/Orders");
-        }, 10000);
-
-        toast.success('ORDER Placed successfully!');
-    };
-
-    // Create list items from cart objects
-    const listItems = cartObjects.map((product, index) => (
-        <li key={index}>
-            <img src={product.image} alt={product.name} />
-            <div className="cart-details">
-                <h3>{product.name}</h3>
-                <p>${product.price.toFixed(2)}</p>
-            </div>
-            <div className="cart-actions">
-                <button onClick={() => { dispatch(IncCart(product)); toast.success(`Increased quantity for ${product.name}`); }}>+</button>
-                <p>{product.quantity}</p>
-                <button onClick={() => { dispatch(DecCart(product)); toast.info(`Decreased quantity for ${product.name}`); }}>-</button>
-                <button onClick={() => { dispatch(RemoveFromCart(product)); toast.error(`${product.name} removed from cart!`) }}>Remove</button>
-            </div>
-        </li>
-    ));
-
-    // Final JSX
+  if (cartItems.length === 0) {
     return (
-        <div className="cart-container">
-
-            <ToastContainer position="top-right" autoClose={2000} />
-            <h1>🛒 Your Shopping Cart</h1>
-            {cartObjects.length === 0 ? (
-                <div className="empty-cart-message">
-                    <p>Your cart is empty.</p>
-
-                    {shouldRedirect && (
-                        <>
-                            <div className="celebration-container">
-                                <p>✅ Thank you for shopping!</p>
-
-                                <p>➡️ Redirecting to your Orders page in {countdown} seconds...</p>
-                                <div className="balloons"></div>
-                                <canvas id="confetti-canvas"></canvas>
-                            </div>
-                        </>
-                    )}
-
-
-                </div>
-            ) : (
-                <>
-                    <ol className="cart-items">{listItems}</ol>
-
-                    <strong><p style={{color:'white'}}>Total Bill: ${totalPrice.toFixed(2)}</p></strong>
-
-                    {/* General discount buttons */}
-                    <div className="discount-buttons">
-                        <button onClick={() => { setDiscount(10); toast.success('10% discount applied!'); }}>Apply 10% Discount</button>
-                        <button onClick={() => { setDiscount(20); toast.success('20% discount applied!'); }}>Apply 20% Discount</button>
-                        <button onClick={() => { setDiscount(30); toast.success('30% discount applied!'); }}>Apply 30% Discount</button>
-                    </div>
-
-                    <p style={{color:'white'}}>After Discount: ${priceAfterDiscount.toFixed(2)}</p>
-
-                    {/* Coupon input section */}
-                    <div className="coupon-section">
-                        <input type="text" ref={couponCodeRef} placeholder="Enter Coupon Code" />
-                        <button onClick={handleCouponApply}>Apply Coupon</button>
-                    </div>
-
-                    <p style={{color:'white'}}>Coupon Discount: ${afterDiscount.toFixed(2)}</p>
-
-                    {/* Price summary */}
-                    <div className="summary">
-                        <p>Tax (17%): ${taxPrice.toFixed(2)}</p>
-                        <p><strong>Final Price: ${finalPrice.toFixed(2)}</strong></p>
-                    </div>
-
-                    {/* Payment method selection */}
-                    <div className="payment-method">
-                        <h3>💳 Select Payment Method:</h3>
-                        <div className="payment-method-buttons">
-                            <button onClick={() => setPaymentMethod('upi')}>📱 UPI</button>
-                            <button onClick={() => setPaymentMethod('card')}>💳 Card</button>
-                        </div>
-                    </div>
-
-                    {/* UPI QR code section */}
-                    {paymentMethod === 'upi' && (
-                        <div className="scanner-wrapper">
-                            <div className="upi-section">
-                                <h4>Scan UPI QR to Pay ₹{finalPrice.toFixed(2)}</h4>
-                                <QRCode value={`upi://pay?pa=srirambadisa1938-2@oksbi&pn=MyStore&am=${finalPrice.toFixed(2)}&cu=INR`} />
-                                <p>UPI ID: srirambadisa1938-2@oksbi</p>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Card input section */}
-                    {paymentMethod === 'card' && (
-                        <div className="card-section">
-                            <h4>Enter Card Details</h4>
-                            <input type="text" placeholder="Card Number" />
-                            <input type="text" placeholder="Cardholder Name" />
-                            <input type="text" placeholder="Expiry Date (MM/YY)" />
-                            <input type="text" placeholder="CVV" />
-                        </div>
-                    )}
-
-                    {/* Email section */}
-                    <div className="email-section">
-                        <h4>📧 Enter your email to receive the order details:</h4>
-                        <input
-                            type="email"
-                            placeholder="Enter your email"
-                            value={customerEmail}
-                            onChange={(e) => setCustomerEmail(e.target.value)}
-                        />
-                    </div>
-
-                    {/* Final action button */}
-                    <div className="centered-btn">
-                        <button className="complete-purchase-btn" onClick={handleCompletePurchase}>
-                            ✅ Complete Purchase
-                        </button>
-                    </div>
-                </>
-            )}
-        </div>
+      <main className="page-shell">
+        <ToastContainer position="top-right" autoClose={1800} />
+        <section className="empty-state">
+          <span className="empty-state__icon">
+            <ShoppingCart size={32} />
+          </span>
+          <h1>Your cart is empty</h1>
+          <p>Add fresh products to build your order. Your cart will stay saved on this device.</p>
+          <Link className="btn btn--primary" to="/veg">Start shopping</Link>
+        </section>
+      </main>
     );
+  }
+
+  return (
+    <main className="page-shell cart-page">
+      <ToastContainer position="top-right" autoClose={1800} />
+      <div className="section-heading">
+        <p className="eyebrow">Checkout</p>
+        <h1>Your shopping cart</h1>
+      </div>
+
+      <section className="cart-layout">
+        <div className="cart-items-panel">
+          {cartItems.map((item) => (
+            <article key={item.id} className="cart-item">
+              <img src={item.image} alt={item.name} />
+              <div>
+                <p className="cart-item__unit">{item.unit}</p>
+                <h3>{item.name}</h3>
+                <p>{formatCurrency(item.price)} each</p>
+              </div>
+              <div className="quantity-control" aria-label={`${item.name} quantity`}>
+                <button type="button" onClick={() => dispatch(DecCart(item))} aria-label={`Decrease ${item.name}`}>
+                  <Minus size={16} />
+                </button>
+                <span>{item.quantity}</span>
+                <button type="button" onClick={() => dispatch(IncCart(item))} aria-label={`Increase ${item.name}`}>
+                  <Plus size={16} />
+                </button>
+              </div>
+              <strong>{formatCurrency(item.price * item.quantity)}</strong>
+              <button className="icon-button" type="button" onClick={() => dispatch(RemoveFromCart(item))} aria-label={`Remove ${item.name}`}>
+                <Trash2 size={18} />
+              </button>
+            </article>
+          ))}
+        </div>
+
+        <aside className="summary-panel">
+          <h2>Order summary</h2>
+          <div className="coupon-row">
+            <input
+              value={couponInput}
+              onChange={(event) => setCouponInput(event.target.value)}
+              placeholder="RAM10, RAM20, RAM30"
+              aria-label="Coupon code"
+            />
+            <button className="btn btn--secondary" type="button" onClick={applyCoupon}>Apply</button>
+          </div>
+          {coupon && <p className="success-text">{coupon.code} saves {formatCurrency(totals.couponDiscount)}</p>}
+
+          <div className="summary-lines">
+            <SummaryLine label="Subtotal" value={totals.subtotal} />
+            <SummaryLine label="Coupon discount" value={-totals.couponDiscount} />
+            <SummaryLine label="GST estimate" value={totals.tax} />
+            <SummaryLine label="Shipping" value={totals.shipping} />
+            <SummaryLine label="Total" value={totals.total} strong />
+          </div>
+
+          <div className="payment-toggle" role="group" aria-label="Payment method">
+            <button
+              className={paymentMethod === 'upi' ? 'is-active' : ''}
+              type="button"
+              onClick={() => setPaymentMethod('upi')}
+            >
+              <QrCode size={18} />
+              UPI
+            </button>
+            <button
+              className={paymentMethod === 'card' ? 'is-active' : ''}
+              type="button"
+              onClick={() => setPaymentMethod('card')}
+            >
+              <CreditCard size={18} />
+              Card
+            </button>
+          </div>
+
+          {paymentMethod === 'upi' ? (
+            <div className="payment-card">
+              <QRCode value={`upi://pay?pa=srirambadisa1938-2@oksbi&pn=RamStore&am=${totals.total}&cu=INR`} size={132} />
+              <p>Scan to pay {formatCurrency(totals.total)}</p>
+              <small>UPI ID: srirambadisa1938-2@oksbi</small>
+            </div>
+          ) : (
+            <div className="payment-card payment-card--muted">
+              <p>Card payment is simulated for this demo checkout.</p>
+              <small>No card details are collected.</small>
+            </div>
+          )}
+
+          <label className="form-field">
+            Email for receipt
+            <input
+              type="email"
+              value={customerEmail}
+              onBlur={() => setEmailTouched(true)}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              placeholder="you@example.com"
+            />
+          </label>
+          {emailTouched && !emailIsValid && <p className="error-text">Please enter a valid email address.</p>}
+
+          <button className="btn btn--primary btn--full" type="button" onClick={placeOrder}>
+            Complete purchase
+          </button>
+        </aside>
+      </section>
+    </main>
+  );
+}
+
+function SummaryLine({ label, value, strong = false }) {
+  return (
+    <div className={strong ? 'summary-line summary-line--strong' : 'summary-line'}>
+      <span>{label}</span>
+      <strong>{formatCurrency(value)}</strong>
+    </div>
+  );
 }
 
 export default Cart;

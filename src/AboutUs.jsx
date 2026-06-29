@@ -1,44 +1,40 @@
-import React from 'react';
-import './AboutUs.css'; // Import the scoped CSS
+import { HeartHandshake, Leaf, ShieldCheck, Truck } from 'lucide-react';
 
 function AboutUs() {
   return (
-    <div className="about-container">
-      <h1 className="about-title">About Us</h1>
-      <p className="about-intro">
-        Welcome to our store! We are passionate about delivering fresh, high-quality products
-        to your doorstep. From farm-fresh vegetables to delightful chocolates, we’ve got it all.
-      </p>
-
-      <div className="about-section">
-        <h2>🌱 Our Mission</h2>
+    <main className="page-shell">
+      <section className="content-hero">
+        <p className="eyebrow">About RamStore</p>
+        <h1>A fresher local-store demo with everyday grocery workflows.</h1>
         <p>
-          To bring healthy, affordable, and sustainable products to every household. We believe
-          in supporting local farmers and businesses while providing top-notch service to our customers.
+          RamStore brings vegetables, dairy, fresh cuts, and treats into a compact shopping
+          experience focused on clarity, speed, and friendly local-store trust.
         </p>
-      </div>
+      </section>
 
-      <div className="about-section">
-        <h2>🤝 Why Choose Us?</h2>
-        <ul>
-          <li>✅ Fresh and organic produce</li>
-          <li>✅ Timely delivery</li>
-          <li>✅ Easy returns and support</li>
-          <li>✅ Trusted by thousands of happy customers</li>
-        </ul>
-      </div>
-
-      <div className="about-section team-section">
-        <h2>👨‍💻 Meet the Team</h2>
-        <ul className="team-list">
-          <li className="team-member">Sriram</li>
-          <li className="team-member">Sandeep</li>
-          <li className="team-member">Venky</li>
-          <li className="team-member">Bhargav</li>
-        </ul>
-
-      </div>
-    </div>
+      <section className="info-grid">
+        <article>
+          <Leaf />
+          <h2>Fresh-first catalog</h2>
+          <p>Products are organized by real shopping departments with readable details and units.</p>
+        </article>
+        <article>
+          <Truck />
+          <h2>Local delivery feel</h2>
+          <p>The interface is shaped around fast repeat shopping and simple checkout decisions.</p>
+        </article>
+        <article>
+          <ShieldCheck />
+          <h2>Demo-safe checkout</h2>
+          <p>Orders, cart, and users stay local to the device with no production payment collection.</p>
+        </article>
+        <article>
+          <HeartHandshake />
+          <h2>Built by Sriram</h2>
+          <p>A polished frontend project ready for portfolio, demo, and future backend integration.</p>
+        </article>
+      </section>
+    </main>
   );
 }
 

@@ -1,33 +1,58 @@
-import React from 'react';
-import './ContactUs.css'; // Import scoped styles
+import { useState } from 'react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 
 function ContactUs() {
+  const [submitted, setSubmitted] = useState(false);
+
   return (
-    <div className="contact-container">
-      <h1 className="contact-title">Contact Us</h1>
-      <p className="contact-subtitle">
-        Have any questions, feedback, or support requests? We'd love to hear from you.
-      </p>
+    <main className="page-shell contact-page">
+      <section className="content-hero">
+        <p className="eyebrow">Contact</p>
+        <h1>Questions, feedback, or support?</h1>
+        <p>Send a demo message or use the store contact details below.</p>
+      </section>
 
-      <form className="contact-form">
-        <label>
-          Name:
-          <input type="text" placeholder="Your Name" required />
-        </label>
+      <section className="contact-layout">
+        <form
+          className="contact-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSubmitted(true);
+            event.currentTarget.reset();
+          }}
+        >
+          <label className="form-field">
+            Name
+            <input type="text" placeholder="Your name" required />
+          </label>
+          <label className="form-field">
+            Email
+            <input type="email" placeholder="you@example.com" required />
+          </label>
+          <label className="form-field">
+            Message
+            <textarea placeholder="How can we help?" rows="5" required />
+          </label>
+          <button className="btn btn--primary" type="submit">Send message</button>
+          {submitted && <p className="success-text">Message saved for this demo session.</p>}
+        </form>
 
-        <label>
-          Email:
-          <input type="email" placeholder="Your Email" required />
-        </label>
-
-        <label>
-          Message:
-          <textarea placeholder="Your Message" rows="5" required></textarea>
-        </label>
-
-        <button type="submit">Send Message</button>
-      </form>
-    </div>
+        <aside className="contact-card">
+          <div>
+            <MapPin />
+            <span>Local grocery demo, India</span>
+          </div>
+          <div>
+            <Phone />
+            <span>+91 98765 43210</span>
+          </div>
+          <div>
+            <Mail />
+            <span>support@ramstore.demo</span>
+          </div>
+        </aside>
+      </section>
+    </main>
   );
 }
 

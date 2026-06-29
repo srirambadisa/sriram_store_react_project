@@ -1,74 +1,55 @@
-import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import confetti from 'canvas-confetti';
-import './Orders.css';
+import { PackageCheck } from 'lucide-react';
+import { formatCurrency } from './utils/format';
 
 function Orders() {
-  const orders = useSelector((globalState) => globalState.orders);
+  const orders = useSelector((state) => state.orders);
 
-  useEffect(() => {
-    let intervalId;
-    let timeoutId;
-
-    if (orders && orders.length > 0) {
-      // Start confetti blast every 1 second
-      intervalId = setInterval(() => {
-        confetti({
-          particleCount: 100,
-          spread: 80,
-          origin: { y: 0.6 },
-          angle: 90,
-        });
-      }, 1000);
-
-      // Stop after 10 seconds
-      timeoutId = setTimeout(() => {
-        clearInterval(intervalId);
-      }, 10000); // 10 seconds
-    }
-
-    // Cleanup function to clear interval and timeout on component unmount
-    return () => {
-      clearInterval(intervalId);
-      clearTimeout(timeoutId);
-    };
-  }, [orders]);
-
-  const ordersListItems = orders?.map((order, index) => (
-    <li key={index} className="order-card">
-      <h3 className="order-id">
-        <i className="fas fa-box"></i> Order_ID: {order.orderId}
-      </h3>
-      <h3 className="order-datetime">
-        <i className="fas fa-calendar-alt"></i> DateTime: {order.date}
-      </h3>
-      <h3 className="order-amount">
-        <i className="fas fa-dollar-sign"></i> Final Amount: ₹{order.finalPrice}
-      </h3>
-      <ul className="order-items">
-        {order.items.map((item, index1) => (
-          <li key={index1} className="order-item">
-            <i className="fas fa-check-circle"></i> {item.name} - Qty: {item.quantity} - Price: ₹{item.price}
-          </li>
-        ))}
-      </ul>
-    </li>
-  ));
+  if (orders.length === 0) {
+    return (
+      <main className="page-shell">
+        <section className="empty-state">
+          <PackageCheck size={42} />
+          <h1>No orders yet</h1>
+          <p>Completed demo orders will appear here and stay saved on this device.</p>
+          <Link className="btn btn--primary" to="/veg">Shop now</Link>
+        </section>
+      </main>
+    );
+  }
 
   return (
-    <div className="orders-container">
-      {orders.length === 0 ? (
-        <div className="no-orders">
-          <h2>No orders found.</h2>
-          <p>Please place an order to view it here.</p>
-        </div>
-      ) : (
-        <>
-          <h2>Order History</h2>
-          <ul className="orders-list">{ordersListItems}</ul>
-        </>
-      )}
-    </div>
+    <main className="page-shell">
+      <div className="section-heading">
+        <p className="eyebrow">Order history</p>
+        <h1>Your orders</h1>
+      </div>
+
+      <section className="orders-list">
+        {orders.map((order) => (
+          <article key={order.orderId} className="order-card">
+            <div className="order-card__header">
+              <div>
+                <p className="eyebrow">{order.paymentMethod.toUpperCase()} payment</p>
+                <h2>{order.orderId}</h2>
+                <p>{order.date}</p>
+              </div>
+              <strong>{formatCurrency(order.totals.total)}</strong>
+            </div>
+            <ul>
+              {order.items.map((item) => (
+                <li key={item.id}>
+                  <span>{item.name} x {item.quantity}</span>
+                  <strong>{formatCurrency(item.price * item.quantity)}</strong>
+                </li>
+              ))}
+            </ul>
+            <p className="order-card__email">Receipt email: {order.email}</p>
+          </article>
+        ))}
+      </section>
+    </main>
   );
 }
 
